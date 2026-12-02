@@ -2264,6 +2264,10 @@ var FB_ERR = {
   'auth/user-not-found':'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
   'auth/too-many-requests':'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่',
   'auth/network-request-failed':'เชื่อมต่ออินเทอร์เน็ตไม่ได้',
+  'auth/popup-closed-by-user':'ปิดหน้าต่างล็อกอินก่อนเสร็จ ลองกดใหม่อีกครั้ง',
+  'auth/cancelled-popup-request':'ลองกดใหม่อีกครั้ง',
+  'auth/popup-blocked':'เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป อนุญาตป๊อปอัปสำหรับเว็บนี้แล้วลองใหม่',
+  'auth/account-exists-with-different-credential':'อีเมลนี้สมัครด้วยวิธีอื่นไว้แล้ว ลองล็อกอินด้วยอีเมลและรหัสผ่าน',
   'auth/operation-not-allowed':'ยังไม่ได้เปิดการล็อกอินด้วยอีเมลใน Firebase',
   'auth/unauthorized-domain':'โดเมนนี้ยังไม่ได้เพิ่มใน Authorized domains ของ Firebase',
   'permission-denied':'ฐานข้อมูลไม่อนุญาต ตรวจ Firestore Rules ว่าวางครบแล้ว'
@@ -2288,6 +2292,14 @@ async function fbAuth(mode,email,pass,name){
     var cred = mode==='register' ? await au.createUserWithEmailAndPassword(FB.auth,email,pass) : await au.signInWithEmailAndPassword(FB.auth,email,pass);
     visitCounted = false;
     return await loadProfile(cred.user,name);
+  } finally { authBusy = false; }
+}
+async function fbGoogle(){
+  authBusy = true;
+  try{
+    var cred = await FB.au.signInWithPopup(FB.auth,new FB.au.GoogleAuthProvider());
+    visitCounted = false;
+    return await loadProfile(cred.user,cred.user.displayName);
   } finally { authBusy = false; }
 }
 async function fbLogout(){ try{ await FB.au.signOut(FB.auth); }catch(e){} visitCounted = false; }
@@ -2328,6 +2340,13 @@ function renderAcct(){
   var reg = authMode==='register';
   el('b',reg ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ');
   el('span','ไม่ล็อกอินก็ใช้ได้ครบทุกฟีเจอร์ การล็อกอินใช้เพื่อให้ผู้ดูแลเห็นสถิติการใช้งานเท่านั้น','phint');
+  var gb = el('button','เข้าสู่ระบบด้วย Google','btn'); gb.type = 'button'; gb.id = 'googleBtn'; gb.style.width = '100%';
+  gb.onclick = async function(){
+    gb.disabled = true; authErr = '';
+    try{ me = await fbGoogle(); afterAuth(); renderAcct(); closeAcct(); toast('เข้าสู่ระบบแล้ว'); }
+    catch(e){ authErr = fbMsg(e); var x = pop.querySelector('[role=alert]'); if(x){ x.textContent = authErr; x.hidden = false; } gb.disabled = false; }
+  };
+  el('span','หรือใช้อีเมล','phint');
   var f = el('form','','');  f.style.cssText = 'display:grid;gap:8px;width:100%'; f.noValidate = false;
   function inp(type,ph,ac,nm){ var i = document.createElement('input'); i.className = 'txtin'; i.type = type; i.placeholder = ph; i.autocomplete = ac; i.name = nm; i.setAttribute('aria-label',ph); f.appendChild(i); return i; }
   var iName = reg ? inp('text','ชื่อที่แสดง','name','name') : null; if(iName){ iName.maxLength = 80; iName.required = true; }
